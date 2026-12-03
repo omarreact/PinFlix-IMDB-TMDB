@@ -4,9 +4,11 @@ import { RESTRICTED_SANDBOX } from '../assets/js/services/player-security.js';
 const required = [
   'index.html', 'manifest.webmanifest', 'sw.js', 'assets/css/styles.css',
   'assets/js/app.js', 'assets/js/dev-config.js', 'assets/js/lib/validation.js',
+  'assets/js/config.js',
   'assets/js/services/storage.js', 'assets/js/services/tmdb.js',
   'assets/js/services/providers.js', 'assets/js/services/player-security.js',
   'scripts/build.mjs', 'scripts/catalogue-snapshot.mjs', 'scripts/serve.mjs',
+  'workers/tmdb-proxy/src/index.js', 'workers/tmdb-proxy/wrangler.toml',
   'vercel.json', '.github/workflows/pages.yml'
 ];
 for (const file of required) await access(new URL(`../${file}`, import.meta.url));
@@ -20,6 +22,10 @@ for (const marker of [
 }
 const app = await readFile(new URL('../assets/js/app.js', import.meta.url), 'utf8');
 if (/innerHTML\s*=/.test(app)) throw new Error('Unsafe innerHTML assignment found in app.js');
+if (!html.includes('id="featured-open"') || !html.includes('id="featured-save"') ||
+    !html.includes('role="tablist"') || !html.includes('data-media-filter="tv"')) {
+  throw new Error('Missing accessible catalogue and featured-title controls.');
+}
 for (const name of ['settings-dialog', 'open-settings', 'provider-template', 'tmdb-token']) {
   if (html.includes(`id="${name}"`)) throw new Error(`Visitor configuration UI reintroduced: ${name}`);
 }

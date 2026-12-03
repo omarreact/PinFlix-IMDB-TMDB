@@ -13,4 +13,19 @@ test('TMDB supports v3 API-key fallback for direct development',async()=>{
   assert.equal(new URL(seen.url).searchParams.get('api_key'),'test-key');
   assert.equal(seen.opts.headers.Authorization,undefined);
 });
+test('TMDB proxy client uses configured endpoint without browser credentials',async()=>{
+  let seen;
+  const client=new TmdbClient('',async(url,opts)=>{
+    seen={url:String(url),opts};
+    return {ok:true,json:async()=>({results:[]})};
+  },{proxyBaseUrl:'https://pinflix-proxy.example/api/'});
+  await client.trending();
+  assert.equal(seen.url,'https://pinflix-proxy.example/api/trending/all/week');
+  assert.equal(seen.opts.headers.Authorization,undefined);
+  assert.equal(new URL(seen.url).searchParams.has('api_key'),false);
+});
+test('TMDB proxy requires HTTPS outside local development and rejects URL credentials',()=>{
+  assert.throws(()=>new TmdbClient('',async()=>{},{proxyBaseUrl:'http://metadata.example'}),TmdbError);
+  assert.throws(()=>new TmdbClient('',async()=>{},{proxyBaseUrl:'https://user:pass@metadata.example'}),TmdbError);
+});
 test('TMDB image helper builds canonical poster URL',()=>{const c=new TmdbClient('x',async()=>{});assert.equal(c.image('/abc.jpg','w342'),'https://image.tmdb.org/t/p/w342/abc.jpg')});

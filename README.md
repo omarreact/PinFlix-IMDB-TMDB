@@ -1,42 +1,51 @@
-# PinFlix IMDb / TMDB
+# PinFlix
 
-A modular, vanilla-JavaScript static site for GitHub Pages and Vercel. TMDB provides live movie/TV metadata, IMDb IDs map titles to the built-in MultiEmbed and VSEmbed iframe sources, and watchlist/history stay in localStorage.
+PinFlix is a responsive movie and TV discovery web app. It uses TMDB for catalogue metadata, keeps a watchlist and episode history in the browser, and opens playback in the existing third-party iframe providers. PinFlix does not host, distribute, or verify video streams.
 
-## Architecture
+## What it includes
 
-- `assets/js/app.js`: discover/search UI, accessible title details, TV episodes, playback and stored-title reopening.
-- `assets/js/dev-config.js`: intentionally public **TMDB v3 development API key**. Public static JavaScript cannot keep secrets. Never commit a private bearer token.
-- `assets/js/services/tmdb.js`: live TMDB requests first, then same-origin snapshot fallback.
-- `assets/js/services/providers.js`: fixed MultiEmbed/VSEmbed movie and episode URLs. There are **no** visitor Settings fields or user-entered player URLs.
-- `assets/js/services/player-security.js`: restricted sandbox by default; user-confirmed session-only compatibility mode can enable provider ads, popups or redirects.
-- `assets/js/services/storage.js`: browser-local watchlist and episode-specific history with stable identity keys.
+- Trending catalogue, search, movie/series filters, title details, official trailer links, and TV season/episode selection.
+- Featured title, continue-watching rail, responsive poster cards, keyboard-accessible navigation, and reduced-motion support.
+- Browser-local watchlist and playback history; no account or cross-device sync.
+- Restricted iframe sandbox by default, with clearly confirmed session-only compatibility mode.
+- Offline catalogue snapshot for discovery and details when TMDB is unavailable.
+- Optional Cloudflare Worker metadata proxy for keeping a TMDB Read Access Token out of the browser.
 
-## Development and deployment
+## Development
 
-Node.js 20+ is supported. In the repository root:
+Node.js 20+ is supported.
 
-```bash
+```sh
 npm run check
 npm run build
 npm run dev
 ```
 
-`npm run build` creates a **fully deployable `dist/`**: copies the static assets, fetches the public TMDB trending/popular catalogue, includes a same-origin JSON snapshot and embeds an inert `<template id="pinflix-embedded-catalogue">` in `dist/index.html`. The public TMDB v3 key and reachable TMDB endpoints are required during build; the output never includes a private bearer token.
+`npm run build` creates the deployable `dist/` directory, fetches a TMDB snapshot, and embeds it in the page for resilient first load. The build currently uses the intentionally public TMDB v3 development key in `assets/js/dev-config.js`; browser-delivered keys are not secrets. Never put a TMDB Read Access Token in frontend files or public GitHub Actions variables.
 
-`npm run dev` serves the built `dist/` at `http://127.0.0.1:4173` (use `npm run dev -- --port=4174` to change port). Rebuild to refresh the local catalogue.
+`npm run dev` serves `dist/` at `http://127.0.0.1:4173` (override with `npm run dev -- --port=4174`). Rebuild after changing source files or catalogue data.
 
-`npm run build:vercel` uses the identical clean build. `vercel.json` specifies `dist` as Vercel's output. GitHub Actions runs checks, a live TMDB smoke test and the same `npm run build`, then deploys that tested `dist` artifact to GitHub Pages on `main`.
+## Optional private metadata proxy
 
-## Browser behavior and limitations
+The static app works without the proxy. To use a private TMDB Read Access Token at runtime:
 
-- Live TMDB is preferred. If unavailable, the embedded snapshot supplies a **limited** cached set for discovery, search, details and generic season/episode counts.
-- Cached mode shows a clear notice and local placeholder posters, without requiring `image.tmdb.org`. Live-mode images also fall back to the placeholder on error.
-- History and Watchlist title buttons reopen saved entries; saved TV history attempts to restore the recorded season/episode. Remove and Clear local library are preserved.
-- Playback stays within third-party iframes; the app does not host movies or verify their availability. **Try another server** is manual because a cross-origin iframe cannot reliably report playback health. Compatibility mode requires a warning confirmation and is not an ad blocker.
-- The versioned service worker caches only PinFlix's own assets and does not turn failed JSON requests into HTML.
+1. Deploy `workers/tmdb-proxy` with Wrangler and set the secret interactively:
 
-## Verification
+   ```sh
+   cd workers/tmdb-proxy
+   npx wrangler secret put TMDB_READ_ACCESS_TOKEN
+   npx wrangler deploy
+   ```
 
-`npm run check` includes validation, provider URL tests, sandbox alignment, cached catalogue injection and escaping, and library restoration checks. A successful build or HTTP status is not evidence of real video playback: test both servers, device responsiveness and actual movie/TV behavior manually.
+2. Set `TMDB_PROXY_BASE_URL` in `assets/js/config.js` to the HTTPS root URL of the deployed Worker. For a Worker path mounted at `/api`, include `/api` in the URL.
+3. Keep `ALLOWED_ORIGINS` in `workers/tmdb-proxy/src/index.js` aligned with the exact deployed site origin. Add your local development port if it differs from `4173`.
+4. If you use a custom Worker hostname, add that hostname to the page's Content Security Policy `connect-src` in `index.html`.
+5. Apply Cloudflare rate limiting to the public Worker endpoint and review TMDB usage. CORS origin checks are browser policy, not authentication; a public static app cannot make a public endpoint private.
 
-No React, Next.js, runtime backend or Cloudflare proxy is required. Native packaging is separate; see `docs/NATIVE.md`.
+The proxy allows only the app's trending, multi-search, title-details, and TV-season metadata routes. It never accepts arbitrary upstream URLs or exposes the Worker secret. The build-time offline catalogue still uses the public v3 development key unless the build pipeline is separately configured to use a protected build credential.
+
+## Deployment and limitations
+
+The frontend is static and can deploy to GitHub Pages or Vercel (`dist/`). The optional Worker is a separate metadata backend; there is no app database, user login, upload, transcoding, or video hosting. Playback availability, safety, and licensing are controlled by the external iframe providers. Try another server is manual because a cross-origin frame cannot reliably report playback health.
+
+TMDB provides metadata and images; PinFlix is not endorsed or certified by TMDB.

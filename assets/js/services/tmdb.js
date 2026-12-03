@@ -9,20 +9,31 @@ export class TmdbError extends Error {
 }
 
 export class TmdbClient {
-  constructor(token, fetchImpl = fetch, { apiKey = '', catalogueUrl = '' } = {}) {
+  constructor(token, fetchImpl = fetch, { apiKey = '', catalogueUrl = '', proxyBaseUrl = '' } = {}) {
     this.token = token;
     this.apiKey = apiKey;
     this.fetchImpl = fetchImpl;
     this.catalogueUrl = catalogueUrl;
+    this.proxyBaseUrl = proxyBaseUrl.replace(/\/+$/, '');
+    if (this.proxyBaseUrl) {
+      let proxy;
+      try { proxy = new URL(this.proxyBaseUrl); } catch { throw new TmdbError('TMDB proxy URL is invalid.'); }
+      if (proxy.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(proxy.hostname)) {
+        throw new TmdbError('TMDB proxy URL must use HTTPS.');
+      }
+      if (proxy.username || proxy.password || proxy.search || proxy.hash) {
+        throw new TmdbError('TMDB proxy URL must not contain credentials, query parameters, or a fragment.');
+      }
+    }
     this.cataloguePromise = null;
     this.usingSnapshot = false;
     this.snapshotGeneratedAt = '';
   }
 
   async request(path, params = {}, signal) {
-    if (!this.token && !this.apiKey) throw new TmdbError('TMDB development credentials are missing.');
-    const url = new URL(`${API}${path}`);
-    if (!this.token) url.searchParams.set('api_key', this.apiKey);
+    if (!this.token && !this.apiKey && !this.proxyBaseUrl) throw new TmdbError('TMDB credentials or a metadata proxy are required.');
+    const url = new URL(`${this.proxyBaseUrl || API}${path}`);
+    if (!this.token && this.apiKey && !this.proxyBaseUrl) url.searchParams.set('api_key', this.apiKey);
     Object.entries(params).forEach(([key, value]) => {
       if (value !== undefined && value !== null && value !== '') url.searchParams.set(key, value);
     });
@@ -34,7 +45,7 @@ export class TmdbClient {
     const timeout = setTimeout(() => controller.abort(), 8500);
     try {
       const headers = { Accept: 'application/json' };
-      if (this.token) headers.Authorization = `Bearer ${this.token}`;
+      if (this.token && !this.proxyBaseUrl) headers.Authorization = `Bearer ${this.token}`;
       response = await this.fetchImpl(url, { headers, signal: controller.signal });
     } catch (error) {
       if (signal?.aborted) throw error;

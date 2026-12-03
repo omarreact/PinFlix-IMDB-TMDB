@@ -1,9 +1,9 @@
-const CACHE = 'pinflix-v8-hardened';
+const CACHE = 'pinflix-v9-cinematic';
 const CORE = [
   './', './index.html', './assets/css/styles.css', './assets/js/app.js',
   './assets/js/lib/validation.js', './assets/js/services/storage.js',
   './assets/js/services/tmdb.js', './assets/js/services/providers.js',
-  './assets/js/services/player-security.js', './assets/js/dev-config.js',
+  './assets/js/services/player-security.js', './assets/js/dev-config.js', './assets/js/config.js',
   './assets/icons/pinflix.svg', './assets/icons/poster-placeholder.svg',
   './manifest.webmanifest'
 ];
